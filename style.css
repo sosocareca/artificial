@@ -76,7 +76,7 @@ body {
   white-space: nowrap;
 }
 
-/* Grade de métricas (inspirada na imagem) */
+/* Grade de métricas */
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -228,6 +228,7 @@ body {
 }
 
 input[type="number"],
+input[type="time"],
 select {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -239,7 +240,12 @@ select {
   transition: border-color 0.15s;
 }
 
+input[type="time"] {
+  color-scheme: dark;
+}
+
 input[type="number"]:focus,
+input[type="time"]:focus,
 select:focus {
   border-color: var(--green-accent);
 }

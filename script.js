@@ -5,6 +5,7 @@ const inputSalas = document.getElementById("input-salas");
 const inputEquip = document.getElementById("input-equip");
 const inputTempo = document.getElementById("input-tempo");
 
+const labelHorario = document.getElementById("label-horario");
 const labelTemp = document.getElementById("label-temp");
 
 const displayTemp = document.getElementById("display-temp");
@@ -19,12 +20,6 @@ const statusPill = document.getElementById("status-pill");
 const aiRecommendation = document.getElementById("ai-recommendation");
 const aiExplanation = document.getElementById("ai-explanation");
 
-const horarioLabels = {
-  manha: "08:00 (Manhã)",
-  tarde: "14:00 (Tarde)",
-  noite: "19:00 (Noite)"
-};
-
 const diaLabels = {
   segunda: "Segunda-feira",
   terca: "Terça-feira",
@@ -35,41 +30,54 @@ const diaLabels = {
   domingo: "Domingo"
 };
 
+function obterPeriodo(horaDecimal) {
+  if (horaDecimal < 6) return "madrugada";
+  if (horaDecimal < 12) return "manhã";
+  if (horaDecimal < 18) return "tarde";
+  return "noite";
+}
+
+function obterFatorHorario(horaDecimal) {
+  // Pico de calor e uso no início/meio da tarde (13h às 16h30)
+  if (horaDecimal >= 13 && horaDecimal <= 16.5) return 1.15;
+  // Horário comercial/escolar diurno e início da noite
+  if ((horaDecimal >= 7 && horaDecimal < 13) || (horaDecimal > 16.5 && horaDecimal <= 21.5)) {
+    return 1.05;
+  }
+  // Madrugada / horários fora do expediente normal
+  return 0.88;
+}
+
 function atualizarPrevisao() {
-  const horario = inputHorario.value;
+  const horarioStr = inputHorario.value || "14:00";
+  const [hh, mm] = horarioStr.split(":").map(Number);
+  const horaDecimal = (Number.isNaN(hh) ? 14 : hh) + ((Number.isNaN(mm) ? 0 : mm) / 60);
+  const periodo = obterPeriodo(horaDecimal);
+
   const dia = inputDia.value;
   const temp = Number(inputTemp.value) || 25;
   const salas = Math.max(1, Number(inputSalas.value) || 1);
   const equip = Math.max(1, Number(inputEquip.value) || 1);
   const tempo = Math.max(0.5, Number(inputTempo.value) || 1);
 
-  // Atualiza os displays visuais
+  // Atualiza os rótulos e displays visuais
+  labelHorario.textContent = horarioStr;
   labelTemp.textContent = `${temp}°C`;
+
   displayTemp.textContent = `${temp}°C`;
   displaySalas.textContent = salas;
   displayEquip.textContent = equip;
   displayTempo.textContent = `${tempo}h`;
-  displayHorario.textContent = horarioLabels[horario];
+  displayHorario.textContent = `${horarioStr} (${periodo.charAt(0).toUpperCase() + periodo.slice(1)})`;
   displayDia.textContent = diaLabels[dia];
 
-  // Cálculo simulado coerente para demonstração escolar:
-  // Base por equipamento (~0.55 kW médios entre climatização, luz e eletrônicos) + carga por sala
+  // Cálculo simulado coerente para demonstração escolar
   const potenciaBaseKw = equip * 0.55 + salas * 0.35;
-
-  // Fator de temperatura (acima de 24°C, climatização exige mais energia)
   const fatorTemp = temp > 24 ? 1 + (temp - 24) * 0.035 : 0.92;
-
-  // Fator de horário (tarde tem maior carga térmica; noite inclui iluminação)
-  const fatoresHorario = {
-    manha: 1.0,
-    tarde: 1.15,
-    noite: 1.05
-  };
-
-  // Fator de dia da semana (fim de semana tende a ter menor ocupação geral)
+  const fatorHorario = obterFatorHorario(horaDecimal);
   const fatorDia = dia === "sabado" || dia === "domingo" ? 0.85 : 1.0;
 
-  const kwhEstimado = potenciaBaseKw * tempo * fatorTemp * fatoresHorario[horario] * fatorDia;
+  const kwhEstimado = potenciaBaseKw * tempo * fatorTemp * fatorHorario * fatorDia;
   const kwhFormatado = kwhEstimado.toFixed(1).replace(".", ",");
 
   predictedKwh.textContent = `${kwhFormatado} kWh`;
@@ -99,7 +107,7 @@ function atualizarPrevisao() {
       ? `temperatura elevada (${temp}°C) elevando a carga térmica`
       : `temperatura amena (${temp}°C)`;
 
-  aiExplanation.textContent = `Previsão baseada em ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h no período da ${horario === "manha" ? "manhã" : horario === "tarde" ? "tarde" : "noite"} (${diaLabels[dia]}), considerando ${impactoCalor}.`;
+  aiExplanation.textContent = `Previsão baseada em ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), considerando ${impactoCalor}.`;
 }
 
 [inputHorario, inputDia, inputTemp, inputSalas, inputEquip, inputTempo].forEach((el) => {

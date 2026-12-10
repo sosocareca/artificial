@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrevEnergia — Previsão de Consumo de Energia com IA</title>
+  <title>EnergIA — Previsão de Consumo de Energia com IA</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main class="container">
-    <!-- PAINEL PRINCIPAL (Inspirado no modelo de demonstração) -->
+    <!-- PAINEL PRINCIPAL -->
     <section class="panel" aria-label="Painel de Previsão de Consumo">
       <header class="panel-header">
         <div>
@@ -18,7 +18,7 @@
         <span class="badge">Demonstração</span>
       </header>
 
-      <!-- Grade com os valores atuais informados (estilo minimalista do exemplo) -->
+      <!-- Grade com os valores atuais informados -->
       <div class="metrics-grid">
         <div class="metric-item">
           <span class="metric-label">Temperatura</span>
@@ -69,10 +69,10 @@
               <span id="status-pill" class="status-pill status-moderate">Consumo moderado</span>
             </div>
             <p id="ai-recommendation" class="ai-recommendation">
-              Atenção ao horário da tarde: manter climatização ajustada e desligar equipamentos em salas ociosas.
+              Atenção ao uso contínuo: manter aparelhos em temperatura adequada e desligar em salas vazias.
             </p>
             <p id="ai-explanation" class="ai-explanation">
-              Estimativa calculada com base em 6 salas ativas, 18 aparelhos por 4h, temperatura de 31°C e turno da tarde.
+              Previsão baseada em 6 sala(s), 18 equipamento(s) por 4h às 14:00 (tarde, Quarta-feira), considerando temperatura elevada (31°C) elevando a carga térmica.
             </p>
           </div>
         </div>
@@ -92,12 +92,8 @@
 
       <form id="sim-form" class="controls-grid">
         <div class="field">
-          <label for="input-horario">Horário de utilização</label>
-          <select id="input-horario">
-            <option value="manha">08:00 (Manhã)</option>
-            <option value="tarde" selected>14:00 (Tarde — Pico de calor)</option>
-            <option value="noite">19:00 (Noite)</option>
-          </select>
+          <label for="input-horario">Horário de utilização: <span id="label-horario">14:00</span></label>
+          <input type="time" id="input-horario" value="14:00" />
         </div>
 
         <div class="field">
