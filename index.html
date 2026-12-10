@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EnergIA — Previsão de Consumo de Energia com IA</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <!-- PAINEL PRINCIPAL (Inspirado no modelo de demonstração) -->
+    <section class="panel" aria-label="Painel de Previsão de Consumo">
+      <header class="panel-header">
+        <div>
+          <h1>EnergIA</h1>
+          <p class="subtitle">Previsão de Consumo de Energia Escolar</p>
+        </div>
+        <span class="badge">Demonstração</span>
+      </header>
+
+      <!-- Grade com os valores atuais informados (estilo minimalista do exemplo) -->
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <span class="metric-label">Temperatura</span>
+          <strong class="metric-value" id="display-temp">31°C</strong>
+        </div>
+
+        <div class="metric-item">
+          <span class="metric-label">Salas utilizadas</span>
+          <strong class="metric-value" id="display-salas">6</strong>
+        </div>
+
+        <div class="metric-item">
+          <span class="metric-label">Equipamentos ligados</span>
+          <strong class="metric-value" id="display-equip">18</strong>
+        </div>
+
+        <div class="metric-item">
+          <span class="metric-label">Tempo de utilização</span>
+          <strong class="metric-value" id="display-tempo">4h</strong>
+        </div>
+
+        <div class="metric-item">
+          <span class="metric-label">Horário</span>
+          <strong class="metric-value highlight-green" id="display-horario">14:00 (Tarde)</strong>
+        </div>
+
+        <div class="metric-item">
+          <span class="metric-label">Dia da semana</span>
+          <strong class="metric-value" id="display-dia">Quarta-feira</strong>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Bloco de Previsão do Modelo de IA -->
+      <div class="ai-result-block">
+        <span class="ai-section-title">Previsão do modelo de IA</span>
+
+        <div class="ai-output">
+          <div class="ai-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <div class="ai-text">
+            <div class="prediction-row">
+              <strong id="predicted-kwh" class="kwh-value">54,2 kWh</strong>
+              <span id="status-pill" class="status-pill status-moderate">Consumo moderado</span>
+            </div>
+            <p id="ai-recommendation" class="ai-recommendation">
+              Atenção ao horário da tarde: manter climatização ajustada e desligar equipamentos em salas ociosas.
+            </p>
+            <p id="ai-explanation" class="ai-explanation">
+              Estimativa calculada com base em 6 salas ativas, 18 aparelhos por 4h, temperatura de 31°C e turno da tarde.
+            </p>
+          </div>
+        </div>
+
+        <p class="disclaimer">
+          Painel ilustrativo, não conectado a sensores ou a um modelo treinado.
+        </p>
+      </div>
+    </section>
+
+    <!-- SIMULADOR DE DADOS ESSENCIAIS DA HORA -->
+    <section class="panel controls-panel" aria-label="Simulador de Dados">
+      <div class="section-head">
+        <h2>Simular cenário atual</h2>
+        <p>Informe apenas os dados essenciais do momento para testar a previsão.</p>
+      </div>
+
+      <form id="sim-form" class="controls-grid">
+        <div class="field">
+          <label for="input-horario">Horário de utilização</label>
+          <select id="input-horario">
+            <option value="manha">08:00 (Manhã)</option>
+            <option value="tarde" selected>14:00 (Tarde — Pico de calor)</option>
+            <option value="noite">19:00 (Noite)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="input-dia">Dia da semana</label>
+          <select id="input-dia">
+            <option value="segunda">Segunda-feira</option>
+            <option value="terca">Terça-feira</option>
+            <option value="quarta" selected>Quarta-feira</option>
+            <option value="quinta">Quinta-feira</option>
+            <option value="sexta">Sexta-feira</option>
+            <option value="sabado">Sábado</option>
+            <option value="domingo">Domingo</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="input-temp">Temperatura do ambiente: <span id="label-temp">31°C</span></label>
+          <input type="range" id="input-temp" min="18" max="42" value="31" />
+        </div>
+
+        <div class="field">
+          <label for="input-salas">Quantidade de salas utilizadas</label>
+          <input type="number" id="input-salas" min="1" max="30" value="6" />
+        </div>
+
+        <div class="field">
+          <label for="input-equip">Equipamentos ligados (aparelhos)</label>
+          <input type="number" id="input-equip" min="1" max="120" value="18" />
+        </div>
+
+        <div class="field">
+          <label for="input-tempo">Tempo de utilização (horas)</label>
+          <input type="number" id="input-tempo" min="1" max="16" step="0.5" value="4" />
+        </div>
+      </form>
+    </section>
+
+    <!-- RESUMO DO PROJETO -->
+    <section class="panel info-panel" aria-label="Resumo do Projeto">
+      <h2>Sobre o Projeto</h2>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <h3>Por que usar IA para previsão?</h3>
+          <ul>
+            <li>Consegue analisar diferentes variáveis simultaneamente.</li>
+            <li>Identifica padrões nos dados de consumo escolar.</li>
+            <li>Trabalha com previsões numéricas (kWh).</li>
+            <li>Oferece bons resultados em problemas de previsão.</li>
+            <li>Permite comparar fatores que influenciam o gasto energético.</li>
+          </ul>
+        </div>
+
+        <div class="info-card">
+          <h3>Etapas de funcionamento</h3>
+          <ol>
+            <li><strong>Coleta dos dados:</strong> obtenção das informações de consumo da escola.</li>
+            <li><strong>Organização dos dados:</strong> armazenamento em planilha ou banco de dados.</li>
+            <li><strong>Pré-processamento:</strong> análise e preparação dos dados para treino.</li>
+            <li><strong>Treinamento da IA:</strong> algoritmo aprende com registros anteriores.</li>
+            <li><strong>Teste e avaliação:</strong> validação com dados inéditos.</li>
+            <li><strong>Aplicação do modelo:</strong> previsão com novos dados informados.</li>
+            <li><strong>Monitoramento:</strong> comparação entre previsão e consumo real.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="tech-bar">
+        <span class="tech-title">Tecnologias do projeto:</span>
+        <span class="tech-tag">Python — Linguagem de programação</span>
+        <span class="tech-tag">Pandas — Organização e manipulação dos dados</span>
+        <span class="tech-tag">Scikit-learn — Modelo preditivo</span>
+        <span class="tech-tag">HTML, CSS e JS — Painel web</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
