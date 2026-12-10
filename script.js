@@ -37,15 +37,20 @@ function obterPeriodo(horaDecimal) {
   return "noite";
 }
 
-function obterFatorHorario(horaDecimal) {
-  // Pico de calor e uso no início/meio da tarde (13h às 16h30)
-  if (horaDecimal >= 13 && horaDecimal <= 16.5) return 1.15;
-  // Horário comercial/escolar diurno e início da noite
-  if ((horaDecimal >= 7 && horaDecimal < 13) || (horaDecimal > 16.5 && horaDecimal <= 21.5)) {
-    return 1.05;
-  }
-  // Madrugada / horários fora do expediente normal
-  return 0.88;
+function obterFatorHorarioTeresina(horaDecimal) {
+  // Curva contínua minuto a minuto com pico térmico diurno por volta das 14h30 (clima de Teresina)
+  const minutosDoDia = horaDecimal * 60;
+  const picoTermicoMinutos = 14.5 * 60; // 14:30
+  const ondaDiaria = Math.cos(((minutosDoDia - picoTermicoMinutos) / 1440) * Math.PI * 2);
+  // Varia suavemente entre ~0,86 (madrugada mais fresca) e ~1,14 (pico de calor à tarde)
+  return 1.0 + ondaDiaria * 0.14;
+}
+
+function obterFatorTemperatura(temp) {
+  // Referência de conforto térmico ~24 °C; acima disso, o esforço de refrigeração cresce
+  if (temp <= 24) return 0.9;
+  const deltaCalor = temp - 24;
+  return 1 + deltaCalor * 0.04;
 }
 
 function atualizarPrevisao() {
@@ -55,12 +60,12 @@ function atualizarPrevisao() {
   const periodo = obterPeriodo(horaDecimal);
 
   const dia = inputDia.value;
-  const temp = Number(inputTemp.value) || 25;
+  const temp = Number(inputTemp.value) || 31;
   const salas = Math.max(1, Number(inputSalas.value) || 1);
   const equip = Math.max(1, Number(inputEquip.value) || 1);
   const tempo = Math.max(0.5, Number(inputTempo.value) || 1);
 
-  // Atualiza os rótulos e displays visuais
+  // Atualiza rótulos e cards visuais
   labelHorario.textContent = horarioStr;
   labelTemp.textContent = `${temp}°C`;
 
@@ -71,43 +76,46 @@ function atualizarPrevisao() {
   displayHorario.textContent = `${horarioStr} (${periodo.charAt(0).toUpperCase() + periodo.slice(1)})`;
   displayDia.textContent = diaLabels[dia];
 
-  // Cálculo simulado coerente para demonstração escolar
-  const potenciaBaseKw = equip * 0.55 + salas * 0.35;
-  const fatorTemp = temp > 24 ? 1 + (temp - 24) * 0.035 : 0.92;
-  const fatorHorario = obterFatorHorario(horaDecimal);
-  const fatorDia = dia === "sabado" || dia === "domingo" ? 0.85 : 1.0;
+  // Potência média calibrada para ambiente escolar com climatização/aparelhos (kW)
+  const potenciaKw = equip * 0.85 + salas * 0.25;
+  const fatorTemp = obterFatorTemperatura(temp);
+  const fatorHorario = obterFatorHorarioTeresina(horaDecimal);
+  const fatorDia = dia === "sabado" || dia === "domingo" ? 0.8 : 1.0;
 
-  const kwhEstimado = potenciaBaseKw * tempo * fatorTemp * fatorHorario * fatorDia;
-  const kwhFormatado = kwhEstimado.toFixed(1).replace(".", ",");
+  // kWh = Potência (kW) * Tempo (h) * fatores de carga térmica e ocupação
+  const kwhEstimado = potenciaKw * tempo * fatorTemp * fatorHorario * fatorDia;
+  const kwhFormatado = kwhEstimado.toFixed(2).replace(".", ",");
 
   predictedKwh.textContent = `${kwhFormatado} kWh`;
 
-  // Classificação e recomendação da IA
+  // Classificação e recomendação prática
   statusPill.className = "status-pill";
 
-  if (kwhEstimado < 35) {
+  if (kwhEstimado < 40) {
     statusPill.classList.add("status-low");
     statusPill.textContent = "Consumo baixo";
     aiRecommendation.textContent =
-      "Consumo dentro da faixa econômica. Manter monitoramento padrão dos ambientes.";
-  } else if (kwhEstimado <= 80) {
+      "Consumo dentro da faixa econômica para o cenário informado. Manter rotina e evitar desperdícios.";
+  } else if (kwhEstimado <= 95) {
     statusPill.classList.add("status-moderate");
     statusPill.textContent = "Consumo moderado";
     aiRecommendation.textContent =
-      "Atenção ao uso contínuo: manter aparelhos em temperatura adequada e desligar em salas vazias.";
+      "Carga moderada: manter portas/janelas fechadas com ar-condicionado e desligar aparelhos em salas vazias.";
   } else {
     statusPill.classList.add("status-high");
     statusPill.textContent = "Consumo elevado";
     aiRecommendation.textContent =
-      "Alerta de pico previsto: reduzir tempo de operação simultânea ou revisar salas sem ocupação.";
+      "Pico de consumo estimado: revisar salas ociosas, ajustar temperatura de conforto e reduzir tempo de uso simultâneo.";
   }
 
-  const impactoCalor =
-    temp >= 30
-      ? `temperatura elevada (${temp}°C) elevando a carga térmica`
-      : `temperatura amena (${temp}°C)`;
+  const perfilTermico =
+    temp >= 35
+      ? `calor intenso típico de Teresina/PI (${temp}°C), elevando a demanda de refrigeração`
+      : temp >= 28
+        ? `temperatura quente (${temp}°C) com maior esforço térmico`
+        : `temperatura mais amena (${temp}°C)`;
 
-  aiExplanation.textContent = `Previsão baseada em ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), considerando ${impactoCalor}.`;
+  aiExplanation.textContent = `Estimativa de ${kwhFormatado} kWh para ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), considerando ${perfilTermico} e curva horária minuto a minuto.`;
 }
 
 [inputHorario, inputDia, inputTemp, inputSalas, inputEquip, inputTempo].forEach((el) => {
