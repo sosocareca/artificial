@@ -110,8 +110,8 @@ function atualizarPrevisao() {
 
   const perfilTermico =
     temp >= 35
-      ? `calor intenso típico de Teresina/PI (${temp}°C), elevando a demanda de refrigeração`
-      : temp >= 28
+     ? `temperatura ambiente elevada de ${temp}°C, aumentando a carga térmica e a demanda por refrigeração`
+     : temp >= 28
         ? `temperatura quente (${temp}°C) com maior esforço térmico`
         : `temperatura mais amena (${temp}°C)`;
 
