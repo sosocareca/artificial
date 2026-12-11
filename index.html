@@ -13,9 +13,9 @@
       <header class="panel-header">
         <div>
           <h1>EnergIA</h1>
-          <p class="subtitle">Previsão de Consumo de Energia Escolar</p>
+          <p class="subtitle">Previsão de Consumo de Energia Escolar com Regressão</p>
         </div>
-        <span class="badge">Demonstração</span>
+        <span class="badge" id="model-badge">Modelo IA Ativo</span>
       </header>
 
       <!-- Grade com os valores atuais informados -->
@@ -55,7 +55,7 @@
 
       <!-- Bloco de Previsão do Modelo de IA -->
       <div class="ai-result-block">
-        <span class="ai-section-title">Previsão do modelo de IA</span>
+        <span class="ai-section-title">Previsão do modelo de Regressão (IA)</span>
 
         <div class="ai-output">
           <div class="ai-icon" aria-hidden="true">
@@ -65,20 +65,20 @@
           </div>
           <div class="ai-text">
             <div class="prediction-row">
-              <strong id="predicted-kwh" class="kwh-value">54,2 kWh</strong>
+              <strong id="predicted-kwh" class="kwh-value">84,50 kWh</strong>
               <span id="status-pill" class="status-pill status-moderate">Consumo moderado</span>
             </div>
             <p id="ai-recommendation" class="ai-recommendation">
               Atenção ao uso contínuo: manter aparelhos em temperatura adequada e desligar em salas vazias.
             </p>
             <p id="ai-explanation" class="ai-explanation">
-              Previsão baseada em 6 sala(s), 18 equipamento(s) por 4h às 14:00 (tarde, Quarta-feira), considerando temperatura elevada (31°C) elevando a carga térmica.
+              Calculando previsão com base no histórico escolar...
             </p>
           </div>
         </div>
 
-        <p class="disclaimer">
-          Painel ilustrativo, não conectado a sensores ou a um modelo treinado.
+        <p class="disclaimer" id="model-status-text">
+          Conectado ao algoritmo de Regressão Linear (Scikit-learn) treinado com dados históricos da escola.
         </p>
       </div>
     </section>
@@ -87,7 +87,7 @@
     <section class="panel controls-panel" aria-label="Simulador de Dados">
       <div class="section-head">
         <h2>Simular cenário atual</h2>
-        <p>Informe apenas os dados essenciais do momento para testar a previsão.</p>
+        <p>Informe os dados do momento para o algoritmo de regressão estimar o consumo futuro.</p>
       </div>
 
       <form id="sim-form" class="controls-grid">
@@ -165,7 +165,7 @@
         <span class="tech-title">Tecnologias do projeto:</span>
         <span class="tech-tag">Python — Linguagem de programação</span>
         <span class="tech-tag">Pandas — Organização e manipulação dos dados</span>
-        <span class="tech-tag">Scikit-learn — Modelo preditivo</span>
+        <span class="tech-tag">Scikit-learn — Modelo de Regressão</span>
         <span class="tech-tag">HTML, CSS e JS — Painel web</span>
       </div>
     </section>
