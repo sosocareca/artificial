@@ -4,6 +4,13 @@ const inputTemp = document.getElementById("input-temp");
 const inputSalas = document.getElementById("input-salas");
 const inputEquip = document.getElementById("input-equip");
 const inputTempo = document.getElementById("input-tempo");
+const inputConsumoReal = document.getElementById("input-consumo-real");
+
+const btnTreinar = document.getElementById("btn-treinar");
+const btnResetar = document.getElementById("btn-resetar");
+const trainFeedback = document.getElementById("train-feedback");
+const datasetCount = document.getElementById("dataset-count");
+const modelBadge = document.getElementById("model-badge");
 
 const labelHorario = document.getElementById("label-horario");
 const labelTemp = document.getElementById("label-temp");
@@ -40,8 +47,8 @@ const diaNumerico = {
   domingo: 7
 };
 
-// Base histórica escolar (inclui os dados da tabela do trabalho + registros de apoio)
-const baseHistorica = [
+// Base histórica inicial da escola
+const baseInicial = [
   { dia: "segunda", hora: 8,  salas: 10, tempo: 6, temp: 30, equip: 35, consumo: 235.56 },
   { dia: "terca",   hora: 8,  salas: 12, tempo: 6, temp: 30, equip: 40, consumo: 270.25 },
   { dia: "quarta",  hora: 8,  salas: 8,  tempo: 5, temp: 30, equip: 28, consumo: 157.04 },
@@ -61,9 +68,11 @@ const baseHistorica = [
   { dia: "domingo", hora: 9,  salas: 1,  tempo: 2, temp: 28, equip: 3,  consumo: 8.40   }
 ];
 
+let baseHistorica = [...baseInicial];
+
 function extrairFeatures(item) {
   return [
-    1, // intercepto (bias)
+    1,
     diaNumerico[item.dia] || 3,
     item.hora,
     item.salas,
@@ -74,7 +83,7 @@ function extrairFeatures(item) {
   ];
 }
 
-// Resolve sistema linear (Gauss-Jordan) para mínimos quadrados: (X^T X) * w = X^T y
+// Treinamento da Regressão Linear Múltipla por Mínimos Quadrados (Gauss-Jordan)
 function treinarRegressaoLinear(dados) {
   const X = dados.map(extrairFeatures);
   const y = dados.map((d) => d.consumo);
@@ -92,12 +101,10 @@ function treinarRegressaoLinear(dados) {
     }
   }
 
-  // Regularização leve (ridge) para estabilidade numérica
   for (let j = 1; j < numFeatures; j++) {
     xtx[j][j] += 1e-4;
   }
 
-  // Matriz aumentada [X^T X | X^T y]
   const aug = xtx.map((linha, idx) => [...linha, xty[idx]]);
 
   for (let col = 0; col < numFeatures; col++) {
@@ -127,22 +134,12 @@ function treinarRegressaoLinear(dados) {
   return aug.map((linha) => linha[numFeatures]);
 }
 
-const pesosModelo = treinarRegressaoLinear(baseHistorica);
-
-function preverComModelo(params) {
-  const features = extrairFeatures(params);
-  let soma = 0;
-  for (let i = 0; i < pesosModelo.length; i++) {
-    soma += features[i] * pesosModelo[i];
-  }
-  return Math.max(2.0, soma);
-}
-
 function obterHorarioPico() {
   const porHora = {};
   baseHistorica.forEach((item) => {
-    if (!porHora[item.hora]) porHora[item.hora] = [];
-    porHora[item.hora].push(item.consumo);
+    const horaInt = Math.floor(item.hora);
+    if (!porHora[horaInt]) porHora[horaInt] = [];
+    porHora[horaInt].push(item.consumo);
   });
 
   let melhorHora = 14;
@@ -159,7 +156,17 @@ function obterHorarioPico() {
   return `${String(melhorHora).padStart(2, "0")}:00`;
 }
 
-const horarioPicoHistorico = obterHorarioPico();
+let pesosModelo = treinarRegressaoLinear(baseHistorica);
+let horarioPicoHistorico = obterHorarioPico();
+
+function preverComModelo(params) {
+  const features = extrairFeatures(params);
+  let soma = 0;
+  for (let i = 0; i < pesosModelo.length; i++) {
+    soma += features[i] * pesosModelo[i];
+  }
+  return Math.max(2.0, soma);
+}
 
 function obterPeriodo(horaDecimal) {
   if (horaDecimal < 6) return "madrugada";
@@ -168,17 +175,25 @@ function obterPeriodo(horaDecimal) {
   return "noite";
 }
 
-function atualizarPrevisao() {
+function lerInputsAtuais() {
   const horarioStr = inputHorario.value || "14:00";
   const [hh, mm] = horarioStr.split(":").map(Number);
   const horaDecimal = (Number.isNaN(hh) ? 14 : hh) + ((Number.isNaN(mm) ? 0 : mm) / 60);
-  const periodo = obterPeriodo(horaDecimal);
 
-  const dia = inputDia.value;
-  const temp = Number(inputTemp.value) || 31;
-  const salas = Math.max(1, Number(inputSalas.value) || 1);
-  const equip = Math.max(1, Number(inputEquip.value) || 1);
-  const tempo = Math.max(0.5, Number(inputTempo.value) || 1);
+  return {
+    horarioStr,
+    horaDecimal,
+    periodo: obterPeriodo(horaDecimal),
+    dia: inputDia.value,
+    temp: Number(inputTemp.value) || 31,
+    salas: Math.max(1, Number(inputSalas.value) || 1),
+    equip: Math.max(1, Number(inputEquip.value) || 1),
+    tempo: Math.max(0.5, Number(inputTempo.value) || 1)
+  };
+}
+
+function atualizarPrevisao() {
+  const { horarioStr, horaDecimal, periodo, dia, temp, salas, equip, tempo } = lerInputsAtuais();
 
   labelHorario.textContent = horarioStr;
   labelTemp.textContent = `${temp}°C`;
@@ -189,6 +204,7 @@ function atualizarPrevisao() {
   displayTempo.textContent = `${tempo}h`;
   displayHorario.textContent = `${horarioStr} (${periodo.charAt(0).toUpperCase() + periodo.slice(1)})`;
   displayDia.textContent = diaLabels[dia];
+  datasetCount.textContent = baseHistorica.length;
 
   const kwhEstimado = preverComModelo({
     dia,
@@ -235,6 +251,50 @@ function atualizarPrevisao() {
 
   aiExplanation.textContent = `Estimativa de ${kwhFormatado} kWh pelo modelo de regressão para ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), temperatura de ${temp}°C. Maior pico histórico observado às ${horarioPicoHistorico}.`;
 }
+
+btnTreinar.addEventListener("click", () => {
+  const consumoReal = Number(inputConsumoReal.value);
+
+  if (!consumoReal || consumoReal <= 0) {
+    trainFeedback.classList.add("error");
+    trainFeedback.textContent = "Informe um valor válido de consumo real em kWh antes de treinar.";
+    return;
+  }
+
+  const { dia, horaDecimal, salas, tempo, temp, equip, horarioStr } = lerInputsAtuais();
+
+  baseHistorica.push({
+    dia,
+    hora: horaDecimal,
+    salas,
+    tempo,
+    temp,
+    equip,
+    consumo: consumoReal
+  });
+
+  pesosModelo = treinarRegressaoLinear(baseHistorica);
+  horarioPicoHistorico = obterHorarioPico();
+
+  modelBadge.textContent = `IA Retreinada (${baseHistorica.length} dados)`;
+  trainFeedback.classList.remove("error");
+  trainFeedback.textContent = `Registro adicionado (${diaLabels[dia]}, ${horarioStr}, ${consumoReal.toFixed(2).replace(".", ",")} kWh). Os pesos da regressão foram recalculados!`;
+  inputConsumoReal.value = "";
+
+  atualizarPrevisao();
+});
+
+btnResetar.addEventListener("click", () => {
+  baseHistorica = [...baseInicial];
+  pesosModelo = treinarRegressaoLinear(baseHistorica);
+  horarioPicoHistorico = obterHorarioPico();
+
+  modelBadge.textContent = "Modelo de Regressão";
+  trainFeedback.classList.remove("error");
+  trainFeedback.textContent = "Base restaurada para os 17 registros históricos originais.";
+
+  atualizarPrevisao();
+});
 
 [inputHorario, inputDia, inputTemp, inputSalas, inputEquip, inputTempo].forEach((el) => {
   el.addEventListener("input", atualizarPrevisao);
