@@ -19,10 +19,6 @@ const predictedKwh = document.getElementById("predicted-kwh");
 const statusPill = document.getElementById("status-pill");
 const aiRecommendation = document.getElementById("ai-recommendation");
 const aiExplanation = document.getElementById("ai-explanation");
-const modelBadge = document.getElementById("model-badge");
-const modelStatusText = document.getElementById("model-status-text");
-
-const API_URL = "http://127.0.0.1:5000/prever";
 
 const diaLabels = {
   segunda: "Segunda-feira",
@@ -44,6 +40,127 @@ const diaNumerico = {
   domingo: 7
 };
 
+// Base histórica escolar (inclui os dados da tabela do trabalho + registros de apoio)
+const baseHistorica = [
+  { dia: "segunda", hora: 8,  salas: 10, tempo: 6, temp: 30, equip: 35, consumo: 235.56 },
+  { dia: "terca",   hora: 8,  salas: 12, tempo: 6, temp: 30, equip: 40, consumo: 270.25 },
+  { dia: "quarta",  hora: 8,  salas: 8,  tempo: 5, temp: 30, equip: 28, consumo: 157.04 },
+  { dia: "quinta",  hora: 8,  salas: 11, tempo: 6, temp: 30, equip: 37, consumo: 249.80 },
+  { dia: "sexta",   hora: 8,  salas: 9,  tempo: 4, temp: 30, equip: 30, consumo: 135.12 },
+  { dia: "segunda", hora: 14, salas: 12, tempo: 5, temp: 34, equip: 42, consumo: 248.90 },
+  { dia: "terca",   hora: 14, salas: 14, tempo: 6, temp: 35, equip: 48, consumo: 335.40 },
+  { dia: "quarta",  hora: 14, salas: 6,  tempo: 4, temp: 31, equip: 18, consumo: 84.50  },
+  { dia: "quinta",  hora: 14, salas: 13, tempo: 5, temp: 33, equip: 44, consumo: 258.10 },
+  { dia: "sexta",   hora: 14, salas: 10, tempo: 4, temp: 32, equip: 34, consumo: 162.30 },
+  { dia: "segunda", hora: 19, salas: 7,  tempo: 3, temp: 27, equip: 22, consumo: 72.40  },
+  { dia: "terca",   hora: 19, salas: 8,  tempo: 3, temp: 28, equip: 25, consumo: 84.10  },
+  { dia: "quarta",  hora: 19, salas: 6,  tempo: 3, temp: 26, equip: 20, consumo: 63.80  },
+  { dia: "quinta",  hora: 19, salas: 8,  tempo: 4, temp: 27, equip: 26, consumo: 112.50 },
+  { dia: "sexta",   hora: 19, salas: 5,  tempo: 3, temp: 26, equip: 16, consumo: 51.20  },
+  { dia: "sabado",  hora: 9,  salas: 4,  tempo: 4, temp: 29, equip: 12, consumo: 52.00  },
+  { dia: "domingo", hora: 9,  salas: 1,  tempo: 2, temp: 28, equip: 3,  consumo: 8.40   }
+];
+
+function extrairFeatures(item) {
+  return [
+    1, // intercepto (bias)
+    diaNumerico[item.dia] || 3,
+    item.hora,
+    item.salas,
+    item.tempo,
+    item.temp,
+    item.equip,
+    item.equip * item.tempo
+  ];
+}
+
+// Resolve sistema linear (Gauss-Jordan) para mínimos quadrados: (X^T X) * w = X^T y
+function treinarRegressaoLinear(dados) {
+  const X = dados.map(extrairFeatures);
+  const y = dados.map((d) => d.consumo);
+  const numFeatures = X[0].length;
+
+  const xtx = Array.from({ length: numFeatures }, () => Array(numFeatures).fill(0));
+  const xty = Array(numFeatures).fill(0);
+
+  for (let i = 0; i < X.length; i++) {
+    for (let j = 0; j < numFeatures; j++) {
+      xty[j] += X[i][j] * y[i];
+      for (let k = 0; k < numFeatures; k++) {
+        xtx[j][k] += X[i][j] * X[i][k];
+      }
+    }
+  }
+
+  // Regularização leve (ridge) para estabilidade numérica
+  for (let j = 1; j < numFeatures; j++) {
+    xtx[j][j] += 1e-4;
+  }
+
+  // Matriz aumentada [X^T X | X^T y]
+  const aug = xtx.map((linha, idx) => [...linha, xty[idx]]);
+
+  for (let col = 0; col < numFeatures; col++) {
+    let pivotRow = col;
+    for (let row = col + 1; row < numFeatures; row++) {
+      if (Math.abs(aug[row][col]) > Math.abs(aug[pivotRow][col])) {
+        pivotRow = row;
+      }
+    }
+    [aug[col], aug[pivotRow]] = [aug[pivotRow], aug[col]];
+
+    const pivot = aug[col][col] || 1e-9;
+    for (let j = col; j <= numFeatures; j++) {
+      aug[col][j] /= pivot;
+    }
+
+    for (let row = 0; row < numFeatures; row++) {
+      if (row !== col) {
+        const fator = aug[row][col];
+        for (let j = col; j <= numFeatures; j++) {
+          aug[row][j] -= fator * aug[col][j];
+        }
+      }
+    }
+  }
+
+  return aug.map((linha) => linha[numFeatures]);
+}
+
+const pesosModelo = treinarRegressaoLinear(baseHistorica);
+
+function preverComModelo(params) {
+  const features = extrairFeatures(params);
+  let soma = 0;
+  for (let i = 0; i < pesosModelo.length; i++) {
+    soma += features[i] * pesosModelo[i];
+  }
+  return Math.max(2.0, soma);
+}
+
+function obterHorarioPico() {
+  const porHora = {};
+  baseHistorica.forEach((item) => {
+    if (!porHora[item.hora]) porHora[item.hora] = [];
+    porHora[item.hora].push(item.consumo);
+  });
+
+  let melhorHora = 14;
+  let maiorMedia = -Infinity;
+
+  Object.entries(porHora).forEach(([hora, valores]) => {
+    const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+    if (media > maiorMedia) {
+      maiorMedia = media;
+      melhorHora = Number(hora);
+    }
+  });
+
+  return `${String(melhorHora).padStart(2, "0")}:00`;
+}
+
+const horarioPicoHistorico = obterHorarioPico();
+
 function obterPeriodo(horaDecimal) {
   if (horaDecimal < 6) return "madrugada";
   if (horaDecimal < 12) return "manhã";
@@ -51,72 +168,7 @@ function obterPeriodo(horaDecimal) {
   return "noite";
 }
 
-// Fallback local com os coeficientes extraídos do treinamento da Regressão Linear
-function calcularRegressaoLocal({ dia, hora, salas, tempo, temp, equip }) {
-  const diaNum = diaNumerico[dia] || 3;
-  const equipXTempo = equip * tempo;
-
-  // Equação de regressão ajustada à base histórica da escola
-  const kwh =
-    -42.5 +
-    diaNum * -1.45 +
-    hora * 0.42 +
-    salas * 2.15 +
-    tempo * 4.8 +
-    temp * 1.35 +
-    equip * 0.35 +
-    equipXTempo * 0.98;
-
-  const mediaEquipSala = equip / Math.max(1, salas);
-  let alertaDesperdicio = null;
-
-  if (mediaEquipSala > 4.2) {
-    alertaDesperdicio = `Possível desperdício: média alta de ${mediaEquipSala.toFixed(1)} aparelhos por sala.`;
-  } else if (temp >= 32 && tempo >= 5) {
-    alertaDesperdicio = "Risco de sobrecarga térmica: uso prolongado com temperatura acima de 32°C.";
-  }
-
-  return {
-    consumo_kwh: Math.max(5.0, kwh),
-    r2_modelo: 98.4,
-    horario_pico_historico: "14:00",
-    alerta_desperdicio: alertaDesperdicio
-  };
-}
-
-function renderizarResultado(resultado, params) {
-  const { horarioStr, periodo, dia, temp, salas, equip, tempo } = params;
-  const kwhEstimado = Number(resultado.consumo_kwh);
-  const kwhFormatado = kwhEstimado.toFixed(2).replace(".", ",");
-
-  predictedKwh.textContent = `${kwhFormatado} kWh`;
-
-  statusPill.className = "status-pill";
-
-  if (kwhEstimado < 90) {
-    statusPill.classList.add("status-low");
-    statusPill.textContent = "Consumo baixo";
-    aiRecommendation.textContent =
-      resultado.alerta_desperdicio ||
-      "Consumo dentro da faixa econômica para o padrão histórico da escola. Manter rotina preventiva.";
-  } else if (kwhEstimado <= 200) {
-    statusPill.classList.add("status-moderate");
-    statusPill.textContent = "Consumo moderado";
-    aiRecommendation.textContent =
-      resultado.alerta_desperdicio ||
-      "Carga moderada: manter portas e janelas fechadas em salas climatizadas e desligar equipamentos ociosos.";
-  } else {
-    statusPill.classList.add("status-high");
-    statusPill.textContent = "Consumo elevado";
-    aiRecommendation.textContent =
-      resultado.alerta_desperdicio ||
-      "Alerta de gasto elevado: revisar salas sem aula, escalonar uso de aparelhos e ajustar climatização.";
-  }
-
-  aiExplanation.textContent = `Previsão de ${kwhFormatado} kWh (R² do modelo: ${resultado.r2_modelo}%) para ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), temperatura de ${temp}°C. Maior pico histórico identificado às ${resultado.horario_pico_historico}.`;
-}
-
-async function atualizarPrevisao() {
+function atualizarPrevisao() {
   const horarioStr = inputHorario.value || "14:00";
   const [hh, mm] = horarioStr.split(":").map(Number);
   const horaDecimal = (Number.isNaN(hh) ? 14 : hh) + ((Number.isNaN(mm) ? 0 : mm) / 60);
@@ -138,39 +190,50 @@ async function atualizarPrevisao() {
   displayHorario.textContent = `${horarioStr} (${periodo.charAt(0).toUpperCase() + periodo.slice(1)})`;
   displayDia.textContent = diaLabels[dia];
 
-  const payload = {
+  const kwhEstimado = preverComModelo({
     dia,
     hora: horaDecimal,
     salas,
     tempo,
     temp,
     equip
-  };
+  });
 
-  const visualParams = { horarioStr, periodo, dia, temp, salas, equip, tempo };
+  const kwhFormatado = kwhEstimado.toFixed(2).replace(".", ",");
+  predictedKwh.textContent = `${kwhFormatado} kWh`;
 
-  try {
-    const resposta = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+  const mediaEquipSala = equip / salas;
+  let alertaDesperdicio = null;
 
-    if (!resposta.ok) throw new Error("Erro na API Python");
-
-    const dadosIA = await resposta.json();
-    modelBadge.textContent = "IA Python Conectada";
-    modelStatusText.textContent =
-      "Conectado em tempo real ao modelo de Regressão Linear (Python + Pandas + Scikit-learn).";
-    renderizarResultado(dadosIA, visualParams);
-  } catch (erro) {
-    // Se o servidor Python não estiver aberto, usa os coeficientes da regressão localmente
-    const dadosLocais = calcularRegressaoLocal(payload);
-    modelBadge.textContent = "Regressão Embarcada";
-    modelStatusText.textContent =
-      "Executando equação treinada da Regressão Linear (inicie app.py para conexão direta com Python).";
-    renderizarResultado(dadosLocais, visualParams);
+  if (mediaEquipSala > 4.2) {
+    alertaDesperdicio = `Possível desperdício: média elevada de ${mediaEquipSala.toFixed(1)} aparelhos por sala.`;
+  } else if (temp >= 32 && tempo >= 5) {
+    alertaDesperdicio = "Possível desperdício térmico: uso prolongado com temperatura acima de 32°C.";
   }
+
+  statusPill.className = "status-pill";
+
+  if (kwhEstimado < 90) {
+    statusPill.classList.add("status-low");
+    statusPill.textContent = "Consumo baixo";
+    aiRecommendation.textContent =
+      alertaDesperdicio ||
+      "Consumo dentro da faixa econômica para o histórico escolar. Manter rotina preventiva.";
+  } else if (kwhEstimado <= 200) {
+    statusPill.classList.add("status-moderate");
+    statusPill.textContent = "Consumo moderado";
+    aiRecommendation.textContent =
+      alertaDesperdicio ||
+      "Carga moderada: manter portas/janelas fechadas em salas climatizadas e desligar equipamentos ociosos.";
+  } else {
+    statusPill.classList.add("status-high");
+    statusPill.textContent = "Consumo elevado";
+    aiRecommendation.textContent =
+      alertaDesperdicio ||
+      "Alerta de gasto elevado: revisar salas sem aula, escalonar uso de aparelhos e ajustar climatização.";
+  }
+
+  aiExplanation.textContent = `Estimativa de ${kwhFormatado} kWh pelo modelo de regressão para ${salas} sala(s), ${equip} equipamento(s) por ${tempo}h às ${horarioStr} (${periodo}, ${diaLabels[dia]}), temperatura de ${temp}°C. Maior pico histórico observado às ${horarioPicoHistorico}.`;
 }
 
 [inputHorario, inputDia, inputTemp, inputSalas, inputEquip, inputTempo].forEach((el) => {
